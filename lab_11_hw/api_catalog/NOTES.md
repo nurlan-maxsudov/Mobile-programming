@@ -41,3 +41,41 @@ The delayed navigation experiment has not been run on a device yet.
 **Question: Why does the test use `isA<…>()` instead of `ProductsLoaded([...])`? What would you add to the state class to compare by value?**
 
 The test is checking the order of state types: loading first, then loaded or error. Two separately created `ProductsLoaded` objects are not equal by default, even if they contain the same data. To compare them by value, I would implement `==` and `hashCode`, or use `Equatable` and list the fields to compare. The product objects inside the list would also need value equality.
+
+## Part 5: A Bloc for search
+
+**Question: Temporarily add `delay: 3000` to the search query, search for `phone` and immediately for `laptop`. Only laptop results may appear. What did you observe?**
+
+The live three-second-delay experiment has not been run on a device yet. In the offline test, the phone response was held back while the laptop search finished. After the phone response was released, the state still contained Laptop and no Phone results had been emitted. A separate test also passed for clearing a pending search: the state stayed idle when the old response arrived. These tests check the cancellation behavior, but the live demonstration is still pending.
+
+## Final checkpoint questions
+
+**Question 1: Trace one product from the HTTP response to a row on screen: name every type it passes through (`String`, `Map`, `Product`, state) and the file where each step happens.**
+
+In `lib/data/product_api.dart`, the HTTP client returns an `http.Response`. Its body is a `String`, which `_get` decodes into a `Map<String, dynamic>`. `ProductPage.fromJson` in `lib/models/product_page.dart` reads the products list and passes each product map to `Product.fromJson` in `lib/models/product.dart`. That creates a typed `Product`, including its `Dimensions` and the `Review` objects parsed in `lib/models/review.dart`.
+
+The API returns a `ProductPage` containing a `List<Product>`. In `lib/cubit/products_cubit.dart`, the Cubit puts that list into `ProductsLoaded`, defined in `lib/cubit/products_state.dart`. The `BlocBuilder` in `lib/screens/products_screen.dart` receives the state and passes each product to `ProductTile` in `lib/widgets/product_tile.dart`, which displays the thumbnail, title, price, and rating.
+
+**Question 2: Which errors can `getProducts` meet, and which state does the user see for each?**
+
+The server can return an unsuccessful status such as 404 or 500, the request can take longer than ten seconds, the connection can fail, or the response can contain invalid JSON. The API turns each of these into an `ApiException` with a readable message. During the first load or a refresh, the Cubit turns that exception into `ProductsError`, so the screen shows the message and a Retry button.
+
+If loading the next page fails, the Cubit keeps `ProductsLoaded` and adds a `loadMoreError` message. This lets the user retry without losing the products already on screen. The models assume the required fields have the expected types; valid JSON with an unexpected model structure could still cause a parsing error outside those handled cases.
+
+**Question 3: When would you choose a Cubit and when a Bloc? Use your list and your search as the examples.**
+
+I would use a Cubit when the screen has straightforward actions that can be called as methods. The product list is a good example: it calls `load()` or `loadMore()`, and the Cubit updates the state.
+
+I would use a Bloc when the order and handling of events matter. Search can receive another query before the first request finishes. With `SearchSubmitted` events and `restartable()`, the Bloc can stop an older search from changing the results after a newer search starts.
+
+**Question 4: What does `restartable()` do, and what would the user see with the default transformer instead?**
+
+When a new event arrives, `restartable()` cancels the previous handler and processes the new one. The old HTTP request may still finish, but its handler can no longer emit results. Here, clear and submit use the same handler, so clearing also cancels an active search.
+
+The default transformer processes events concurrently. If a phone search finishes after a newer laptop search, its results could replace the laptop results even though the user has already moved on to a different query.
+
+**Question 5: Why must widgets never call `http.get` or read a `Map` directly? Give two reasons.**
+
+First, keeping requests and parsing out of widgets makes the code easier to change. The API service handles server details and errors, while the widgets only decide how to display a state. It also avoids accidentally starting requests whenever a widget rebuilds.
+
+Second, it makes testing easier. We can test the API with a mock client and test the state changes without opening a screen or using the internet. Widgets get typed products, so they do not have to guess JSON keys or cast values while building the UI.
