@@ -79,3 +79,33 @@ The default transformer processes events concurrently. If a phone search finishe
 First, keeping requests and parsing out of widgets makes the code easier to change. The API service handles server details and errors, while the widgets only decide how to display a state. It also avoids accidentally starting requests whenever a widget rebuilds.
 
 Second, it makes testing easier. We can test the API with a mock client and test the state changes without opening a screen or using the internet. Widgets get typed products, so they do not have to guess JSON keys or cast values while building the UI.
+
+## Stretch goals
+
+### 1. Categories
+
+`CategoriesCubit` loads `/products/category-list` and owns the selected chip. Selecting a chip makes `ProductsCubit` load `/products/category/{slug}`; All restores `/products`. Refresh and pagination preserve the selected category. A request counter prevents responses for an earlier category from replacing the current selection.
+
+### 2. Offline copy
+
+`PreferencesProductCache` stores a successful product page as JSON using `SharedPreferencesAsync`. Hand-written `toJson` methods serialize Product, Dimensions and ProductPage, and Review uses generated serialization. Each category has its own cache key. Loading more updates the saved snapshot to include the products already shown. If a request fails, the matching saved page is displayed with an Offline copy banner and a Retry button; pagination is disabled until a live load succeeds. Corrupt or unavailable storage falls back to the normal error view. This caches product data, not image files or separate detail requests.
+
+### 3. Add a product
+
+The Add product form validates the title, non-negative finite price and description. `AddProductCubit` calls `ProductApi.addProduct`, which sends a JSON POST to `/products/add`. The success screen shows the returned ID, title, price and description. DummyJSON simulates creation and does not persist it, so this new product never appears in the catalog. The form and success screen explain this behavior. A failed submission can be retried, and duplicate taps during submission are ignored.
+
+Reference: https://dummyjson.com/docs/products#products-add
+
+### 4. Code generation comparison
+
+The original hand-written Review parser is preserved in the `p2-models` through `p5-bloc` Git checkpoints. For this stretch goal only, Review now uses `@JsonSerializable`, a `part 'review.g.dart'` directive, and generated `_$ReviewFromJson` / `_$ReviewToJson` helpers. Regenerate with `dart run build_runner build`.
+
+Both versions map rating, comment and reviewerName, and parse date using `DateTime.parse`. Generated serialization also converts the date back using `toIso8601String`. The generator uses `(json['rating'] as num).toInt()` whereas the original parser used `as int`. Generation reduces repetitive mapping work but adds annotations, build dependencies and a regeneration step whenever the model changes. Product, Dimensions and ProductPage remain hand-written.
+
+### Verification status
+
+The user reports that the main app flows worked in their emulator before these stretch additions. The stretch features still need a fresh device demonstration. Automated tests cover category selection/pagination and stale responses, JSON cache recovery and corruption, simulated POST success/error/retry, duplicate-submit prevention, and generated review parsing. No live delayed-search experiment or recording is claimed here.
+
+Validation after implementation: `flutter analyze` reports no issues, all 20
+`flutter test` tests pass, and `flutter build apk --debug` succeeds. The new native
+storage plugin requires stopping and rerunning the app rather than hot reload.

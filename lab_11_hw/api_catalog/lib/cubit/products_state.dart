@@ -19,11 +19,13 @@ final class ProductsLoaded extends ProductsState {
     required this.total,
     this.isLoadingMore = false,
     this.loadMoreError,
+    this.isOffline = false,
   });
 
   final List<Product> products;
   final int total;
   final bool isLoadingMore;
   final String? loadMoreError;
-  bool get hasMore => products.length < total;
+  final bool isOffline;
+  bool get hasMore => !isOffline && products.length < total;
 }

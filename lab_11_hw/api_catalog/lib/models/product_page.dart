@@ -13,6 +13,13 @@ class ProductPage {
   final int skip;
   final int limit;
 
+  Map<String, dynamic> toJson() => {
+    'products': products.map((product) => product.toJson()).toList(),
+    'total': total,
+    'skip': skip,
+    'limit': limit,
+  };
+
   factory ProductPage.fromJson(Map<String, dynamic> json) => ProductPage(
     products: (json['products'] as List)
         .map((product) => Product.fromJson(product as Map<String, dynamic>))

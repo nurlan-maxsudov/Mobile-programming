@@ -11,6 +11,12 @@ class Dimensions {
   final double height;
   final double depth;
 
+  Map<String, dynamic> toJson() => {
+    'width': width,
+    'height': height,
+    'depth': depth,
+  };
+
   factory Dimensions.fromJson(Map<String, dynamic> json) => Dimensions(
     width: (json['width'] as num).toDouble(),
     height: (json['height'] as num).toDouble(),
@@ -44,6 +50,20 @@ class Product {
   final List<Review> reviews;
   final String description;
   final List<String> images;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'title': title,
+    'price': price,
+    'rating': rating,
+    'brand': brand,
+    'tags': tags,
+    'thumbnail': thumbnail,
+    'dimensions': dimensions.toJson(),
+    'reviews': reviews.map((review) => review.toJson()).toList(),
+    'description': description,
+    'images': images,
+  };
 
   factory Product.fromJson(Map<String, dynamic> json) => Product(
     id: json['id'] as int,

@@ -1,3 +1,8 @@
+import 'package:json_annotation/json_annotation.dart';
+
+part 'review.g.dart';
+
+@JsonSerializable()
 class Review {
   const Review({
     required this.rating,
@@ -11,10 +16,7 @@ class Review {
   final String reviewerName;
   final DateTime date;
 
-  factory Review.fromJson(Map<String, dynamic> json) => Review(
-    rating: json['rating'] as int,
-    comment: json['comment'] as String,
-    reviewerName: json['reviewerName'] as String,
-    date: DateTime.parse(json['date'] as String),
-  );
+  factory Review.fromJson(Map<String, dynamic> json) => _$ReviewFromJson(json);
+
+  Map<String, dynamic> toJson() => _$ReviewToJson(this);
 }

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'cubit/products_cubit.dart';
+import 'cubit/categories_cubit.dart';
+import 'data/product_cache.dart';
 import 'data/product_api.dart';
 import 'screens/products_screen.dart';
 
@@ -19,9 +21,19 @@ class MainApp extends StatelessWidget {
       dispose: (api) => api.close(),
       child: MaterialApp(
         title: 'Products',
-        home: BlocProvider(
-          create: (context) =>
-              ProductsCubit(context.read<ProductApi>())..load(),
+        home: MultiBlocProvider(
+          providers: [
+            BlocProvider(
+              create: (context) => ProductsCubit(
+                context.read<ProductApi>(),
+                cache: PreferencesProductCache(),
+              )..load(),
+            ),
+            BlocProvider(
+              create: (context) =>
+                  CategoriesCubit(context.read<ProductApi>())..load(),
+            ),
+          ],
           child: const ProductsScreen(),
         ),
       ),
