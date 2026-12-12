@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "268803458754",
+    "project_id": "motion-demo-nurlan",
+    "storage_bucket": "motion-demo-nurlan.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:268803458754:android:5c8b5a76d2f606b5405d5b",
+        "android_client_info": {
+          "package_name": "com.example.firebase_check"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDjcOcIfFWN8ygl6y24zGDNhD0z_W5MKuY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
