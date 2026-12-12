@@ -116,3 +116,45 @@ A **Tween** decides *which* values: the range from `begin` to `end`. A **Curve**
 - **`vsync`**: it ties the ticker to the screen refresh and to `TickerMode`. Animations on screens that are not visible (a route behind another, an off-screen tab) are muted.
   - Without it, hidden animations keep running and use CPU and battery for frames nobody sees.
   - With it, the controller ticks exactly once per displayed frame instead of on its own timer.
+
+---
+
+## Stretch goals
+
+### 1. Fling to dismiss (`lib/demos/physics_demo.dart`)
+On release, the drag velocity is converted to Alignment units per second. A `FrictionSimulation(0.05, 0, 1)` travels `v / -ln(0.05) ≈ 0.33 · v` in total, so the end point is known before it starts.
+- If that end point is past ±3 (fully off screen), the card flies off with the friction simulation, and a **Bring back** button appears.
+- Otherwise the old `SpringSimulation` pulls it back to the centre.
+
+**Bring back** springs the card from off screen to the centre. Both simulations run on the same unbounded controller.
+
+### 2. Circular theme reveal (`lib/widgets/theme_reveal.dart`, toggle in the home app bar)
+1. `RepaintBoundary.toImage` captures the whole app in the old theme.
+2. The theme mode changes underneath. The `MaterialApp` cross-fade is off: `themeAnimationDuration: Duration.zero`.
+3. The captured image lies on top, clipped by a `ClipPath`: the screen rectangle minus a circle, using `PathFillType.evenOdd`.
+4. An explicit `AnimationController` (700 ms, `easeInOutCubic`) grows the circle from the tapped point to the farthest corner. This reveals the new theme, and then the image is dropped.
+
+A `Listener` records the pointer-down position without taking the tap away from the `IconButton`.
+
+### 3. Implicit only (`lib/demos/staggered_implicit_demo.dart`)
+The same four stages (opacity, width, radius, colour) without a controller: `AnimatedOpacity`, then `AnimatedContainer`, then `TweenAnimationBuilder<BorderRadius?>`, then `TweenAnimationBuilder<Color?>`. Each `onEnd` moves a `_step` counter on, which starts the next stage. Reverse walks the counter back down.
+
+**Which is easier to change?** The `Interval` version.
+- All the timing is in one place, as fractions of one duration. Overlaps are free: radius and width overlap just by giving them overlapping intervals.
+- With the implicit chain, stages can only run strictly one after another. Overlapping would need extra timers.
+- `reverse()`, scrubbing and the status come free with a controller. The chain needs its own direction flag and `onEnd` bookkeeping.
+- Adding a stage to the chain means renumbering the steps.
+
+The implicit version only wins when each stage is a separate, independent reaction to state.
+
+### 4. Frame budget (wave demo, `6 · Custom`)
+Code change: `RepaintBoundary` around the wave `CustomPaint` and around the dots in `lib/demos/custom_demo.dart`.
+- Without it, every tick marks the whole route's layer for paint: the ring, text and app bar are repainted with the wave.
+- With it, only the wave's own layer is repainted.
+
+Measured in DevTools → Performance, `flutter run --profile`, 10 s recording:
+
+| | Avg build (ms/frame) | Avg raster (ms/frame) |
+|---|---|---|
+| Without `RepaintBoundary` | TODO | TODO |
+| With `RepaintBoundary` | TODO | TODO |

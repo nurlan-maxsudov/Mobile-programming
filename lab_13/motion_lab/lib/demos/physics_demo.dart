@@ -16,6 +16,12 @@ class _PhysicsDemoState extends State<PhysicsDemo> with TickerProviderStateMixin
   Alignment _dragAlignment = Alignment.center;
   Animation<Alignment> _animation = const AlwaysStoppedAnimation(Alignment.center);
 
+  // Stretch 1: a fast fling slides the card off screen with friction.
+  // After one second of friction only 5 % of the speed is left.
+  static const _friction = 0.05;
+  bool _flinging = false;
+  bool _dismissed = false;
+
   // T10: a second, bounded controller for the falling ball.
   // 0 = top, 1 = floor. Values past 1 (up to 2) mean "pushed into the floor"
   // by the spring; _ballY mirrors them back up, which reads as a bounce.
@@ -34,6 +40,14 @@ class _PhysicsDemoState extends State<PhysicsDemo> with TickerProviderStateMixin
   void initState() {
     super.initState();
     _controller.addListener(() => setState(() => _dragAlignment = _animation.value));
+    _controller.addStatusListener((status) {
+      if (status == AnimationStatus.completed && _flinging) {
+        setState(() {
+          _flinging = false;
+          _dismissed = true; // the card has slid off screen and stopped
+        });
+      }
+    });
     _drop.addStatusListener((status) {
       if (status != AnimationStatus.completed) return;
       if (_bouncing) {
@@ -56,7 +70,41 @@ class _PhysicsDemoState extends State<PhysicsDemo> with TickerProviderStateMixin
     super.dispose();
   }
 
+  /// Stretch 1: a fling that would carry the card off screen uses friction;
+  /// a slow release springs back to the centre.
+  void _release(Offset pixelsPerSecond, Size size) {
+    // Velocity in Alignment units per second (the screen is 2 units wide and tall).
+    final velocity = Alignment(
+      pixelsPerSecond.dx / (size.width / 2),
+      pixelsPerSecond.dy / (size.height / 2),
+    );
+    // A FrictionSimulation with start speed v travels v / -ln(drag) in total.
+    final travel = -1 / math.log(_friction);
+    final end = _dragAlignment + velocity * travel;
+    if (end.x.abs() > 3 || end.y.abs() > 3) {
+      _fling(velocity);
+    } else {
+      _runSpring(pixelsPerSecond, size);
+    }
+  }
+
+  void _fling(Alignment velocity) {
+    _flinging = true;
+    // The controller value is "distance in units of one second of start speed":
+    // value 1 means the card moved by exactly `velocity`.
+    _animation = _controller.drive(
+      AlignmentTween(begin: _dragAlignment, end: _dragAlignment + velocity),
+    );
+    _controller.animateWith(FrictionSimulation(_friction, 0, 1));
+  }
+
+  void _bringBack(Size size) {
+    setState(() => _dismissed = false);
+    _runSpring(Offset.zero, size); // spring from off screen back to the centre
+  }
+
   void _runSpring(Offset pixelsPerSecond, Size size) {
+    _flinging = false;
     _animation = _controller.drive(AlignmentTween(begin: _dragAlignment, end: Alignment.center));
     final velocity = Offset(pixelsPerSecond.dx / size.width, pixelsPerSecond.dy / size.height).distance;
     const spring = SpringDescription(mass: 1, stiffness: 180, damping: 12); // 10.
@@ -76,15 +124,23 @@ class _PhysicsDemoState extends State<PhysicsDemo> with TickerProviderStateMixin
       appBar: AppBar(title: const Text('Physics: spring')),
       body: Stack(
         children: [
+          const Positioned(
+            left: 16,
+            top: 16,
+            child: Text('Drag and release: slow springs back, a fast fling flies off'),
+          ),
           GestureDetector(
-            onPanDown: (_) => _controller.stop(),
+            onPanDown: (_) {
+              _flinging = false;
+              _controller.stop();
+            },
             onPanUpdate: (details) => setState(() {
               _dragAlignment += Alignment(
                 details.delta.dx / (size.width / 2),
                 details.delta.dy / (size.height / 2),
               );
             }),
-            onPanEnd: (details) => _runSpring(details.velocity.pixelsPerSecond, size),
+            onPanEnd: (details) => _release(details.velocity.pixelsPerSecond, size),
             child: Align(
               alignment: _dragAlignment,
               child: const Card(child: Padding(padding: EdgeInsets.all(24), child: FlutterLogo(size: 96))),
@@ -106,10 +162,25 @@ class _PhysicsDemoState extends State<PhysicsDemo> with TickerProviderStateMixin
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _dropBall,
-        icon: const Icon(Icons.arrow_downward),
-        label: const Text('Drop'),
+      floatingActionButton: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_dismissed) ...[
+            FloatingActionButton.extended(
+              heroTag: 'bring-back', // two FABs on one route need different hero tags
+              onPressed: () => _bringBack(size),
+              icon: const Icon(Icons.undo),
+              label: const Text('Bring back'),
+            ),
+            const SizedBox(width: 12),
+          ],
+          FloatingActionButton.extended(
+            heroTag: 'drop',
+            onPressed: _dropBall,
+            icon: const Icon(Icons.arrow_downward),
+            label: const Text('Drop'),
+          ),
+        ],
       ),
     );
   }

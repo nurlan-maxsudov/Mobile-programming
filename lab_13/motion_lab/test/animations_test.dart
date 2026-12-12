@@ -5,7 +5,10 @@ import 'package:motion_lab/demos/custom_demo.dart';
 import 'package:motion_lab/demos/explicit_demo.dart';
 import 'package:motion_lab/demos/hero_demo.dart';
 import 'package:motion_lab/demos/implicit_demo.dart';
+import 'package:motion_lab/demos/physics_demo.dart';
 import 'package:motion_lab/demos/staggered_demo.dart';
+import 'package:motion_lab/demos/staggered_implicit_demo.dart';
+import 'package:motion_lab/main.dart';
 import 'package:motion_lab/widgets/ring_painter.dart';
 import 'package:motion_lab/widgets/wave_painter.dart';
 
@@ -102,6 +105,53 @@ void main() {
         find.byWidgetPredicate((w) => w is CustomPaint && w.painter is WavePainter),
         findsOneWidget,
       );
+    });
+  });
+
+  group('Stretch goals', () {
+    testWidgets('A fast fling dismisses the card, a slow one springs back', (tester) async {
+      await tester.pumpWidget(_app(const PhysicsDemo()));
+      final card = find.byType(Card);
+
+      await tester.fling(card, const Offset(100, 0), 300); // slow
+      await tester.pumpAndSettle();
+      expect(find.text('Bring back'), findsNothing);
+      expect(tester.getCenter(card).dx, closeTo(400, 1)); // back in the centre
+
+      await tester.fling(card, const Offset(200, 0), 5000); // fast
+      await tester.pumpAndSettle();
+      expect(find.text('Bring back'), findsOneWidget);
+      expect(tester.getTopLeft(card).dx, greaterThan(800)); // off screen
+
+      await tester.tap(find.text('Bring back'));
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(card).dx, closeTo(400, 1));
+    });
+
+    testWidgets('Implicit-only stagger chains to 200 wide and back', (tester) async {
+      await tester.pumpWidget(_app(const StaggeredImplicitDemo()));
+      final box = find.byKey(const Key('stagger-implicit-box'));
+      expect(tester.getSize(box).width, 50);
+
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(box).width, 200);
+
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(box).width, 50);
+    });
+
+    testWidgets('Theme toggle reveals the dark theme', (tester) async {
+      await tester.pumpWidget(const MotionLabApp());
+      expect(Theme.of(tester.element(find.byType(HomeScreen))).brightness, Brightness.light);
+
+      await tester.tap(find.byIcon(Icons.dark_mode));
+      // toImage runs in the engine: give it real time, then pump the reveal.
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pumpAndSettle();
+      expect(Theme.of(tester.element(find.byType(HomeScreen))).brightness, Brightness.dark);
+      expect(find.byType(RawImage), findsNothing); // snapshot removed after the reveal
     });
   });
 }

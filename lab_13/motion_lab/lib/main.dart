@@ -11,8 +11,10 @@ import 'demos/physics_demo.dart';
 import 'demos/precanned_demo.dart';
 import 'demos/shopping_list_demo.dart';
 import 'demos/staggered_demo.dart';
+import 'demos/staggered_implicit_demo.dart';
 import 'demos/staggered_list_demo.dart';
 import 'demos/tween_demo.dart';
+import 'widgets/theme_reveal.dart';
 
 void main() {
   timeDilation = 1.0; // try 5.0: everything runs 5x slower
@@ -23,10 +25,17 @@ class MotionLabApp extends StatelessWidget {
   const MotionLabApp({super.key});
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-        title: 'Motion Lab',
-        theme: ThemeData(colorSchemeSeed: Colors.teal),
-        home: const HomeScreen(),
+  Widget build(BuildContext context) => ThemeReveal(
+        // Stretch 2: the circle reveal does the theme animation, so the
+        // MaterialApp's own cross-fade is turned off.
+        builder: (context, mode) => MaterialApp(
+          title: 'Motion Lab',
+          theme: ThemeData(colorSchemeSeed: Colors.teal),
+          darkTheme: ThemeData(colorSchemeSeed: Colors.teal, brightness: Brightness.dark),
+          themeMode: mode,
+          themeAnimationDuration: Duration.zero,
+          home: const HomeScreen(),
+        ),
       );
 }
 
@@ -49,6 +58,7 @@ class HomeScreen extends StatelessWidget {
     Demo('7 · Lottie / Rive', (_) => const DesignerDemo()),
     Demo('8 · Shared element', (_) => const HeroDemo()),
     Demo('9 · Staggered', (_) => const StaggeredDemo()),
+    Demo('9 · Staggered (implicit only)', (_) => const StaggeredImplicitDemo()),
     Demo('9 · Staggered list entrance', (_) => const StaggeredListDemo()),
     Demo('10 · Animated list', (_) => const AnimatedListDemo()),
     Demo('10 · Shopping list', (_) => const ShoppingListDemo()),
@@ -56,7 +66,10 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Motion Lab')),
+        appBar: AppBar(
+          title: const Text('Motion Lab'),
+          actions: const [ThemeToggleButton()],
+        ),
         body: ListView(
           children: [
             for (final d in demos)
@@ -68,4 +81,33 @@ class HomeScreen extends StatelessWidget {
           ],
         ),
       );
+}
+
+/// Stretch 2: switches light/dark with a circle growing from the tapped point.
+class ThemeToggleButton extends StatefulWidget {
+  const ThemeToggleButton({super.key});
+
+  @override
+  State<ThemeToggleButton> createState() => _ThemeToggleButtonState();
+}
+
+class _ThemeToggleButtonState extends State<ThemeToggleButton> {
+  Offset _tap = Offset.zero;
+
+  @override
+  Widget build(BuildContext context) {
+    final reveal = ThemeReveal.maybeOf(context);
+    if (reveal == null) return const SizedBox.shrink();
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    // Listener sees the pointer-down position without joining the gesture
+    // arena, so the IconButton still gets its tap.
+    return Listener(
+      onPointerDown: (event) => _tap = event.position,
+      child: IconButton(
+        tooltip: dark ? 'Light theme' : 'Dark theme',
+        icon: Icon(dark ? Icons.light_mode : Icons.dark_mode),
+        onPressed: () => reveal.toggle(_tap),
+      ),
+    );
+  }
 }

@@ -55,18 +55,25 @@ class _CustomDemoState extends State<CustomDemo> with SingleTickerProviderStateM
                   ),
                 ),
                 // T17: loading dots.
-                CustomPaint(
-                  painter: DotsPainter(_controller),
-                  child: const SizedBox(width: 120, height: 40),
+                // Stretch 4: own layer, so the dots repaint alone.
+                RepaintBoundary(
+                  child: CustomPaint(
+                    painter: DotsPainter(_controller),
+                    child: const SizedBox(width: 120, height: 40),
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 8),
             const Text('Tap the ring to change its target'),
             Expanded(
-              child: CustomPaint(
-                painter: WavePainter(_controller, Colors.teal),
-                child: const SizedBox.expand(),
+              // Stretch 4: the wave repaints every frame. Its own layer keeps
+              // the ring, text and app bar from being repainted with it.
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  painter: WavePainter(_controller, Colors.teal),
+                  child: const SizedBox.expand(),
+                ),
               ),
             ),
           ],
